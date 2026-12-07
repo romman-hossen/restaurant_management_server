@@ -1,16 +1,20 @@
 import { z } from "zod";
 
+const passwordSchema = z.string().min(6).refine(
+  (password) => Buffer.byteLength(password, "utf8") <= 72,
+  { message: "Password must be at most 72 bytes" },
+);
 
 export const registerSchema = z.object({
-  first_name: z.string().min(3),
-  last_name: z.string().min(3),
-  email: z.email(),
-  phone_number: z.coerce.number(),
-  password: z.string().min(6),
+  first_name: z.string().trim().min(3).max(50),
+  last_name: z.string().trim().min(3).max(50),
+  email: z.email().trim().toLowerCase(),
+  phone_number: z.coerce.string().trim().regex(/^\+?[0-9]{7,15}$/),
+  password: passwordSchema,
 });
-
 
 export const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.email().trim().toLowerCase(),
+  password: passwordSchema,
 });
+

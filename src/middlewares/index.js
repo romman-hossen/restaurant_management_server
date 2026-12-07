@@ -1,14 +1,39 @@
+import { AppError } from "../common/index.js";
+
 export const validate = (schema) => {
   return (req, res, next) => {
-    try {
-      const validateUser = schema.parse(req.body);
-      req.body = validateUser;
-      next();
-    } catch (error) {
-      return res.status(400).json({
-        success: false,
-        errors: error.errors,
-      });
+    const result = schema.safeParse(req.body);
+
+    if (!result.success) {
+      return next(
+        new AppError(
+          "Request validation failed",
+          400,
+          result.error.issues.map(({ path, message }) => ({ path, message })),
+        ),
+      );
     }
+    req.body = result.data;
+    return next();
   };
+};
+
+export const errorHandler = (error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  const statusCode =
+    Number.isInteger(error.statusCode) ? error.statusCode :
+    Number.isInteger(error.status) ? error.status : 500;
+
+  if (statusCode >= 500) {
+    console.error(error);
+  }
+
+  return res.status(statusCode).json({
+    success: false,
+    message: statusCode >= 500 ? "Internal server error" : error.message,
+    ...(error.details ? { errors: error.details } : {}),
+  });
 };
