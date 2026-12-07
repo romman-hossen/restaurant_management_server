@@ -1,4 +1,4 @@
-import { registerService, loginService } from "../services/index.js";
+import { loginService, registerService } from "../services/index.js";
 
 export const register = async (req, res) => {
   const result = await registerService(req.body);

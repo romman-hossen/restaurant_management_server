@@ -23,9 +23,13 @@ export const errorHandler = (error, req, res, next) => {
     return next(error);
   }
 
+  const candidateStatus = error.statusCode ?? error.status;
   const statusCode =
-    Number.isInteger(error.statusCode) ? error.statusCode :
-    Number.isInteger(error.status) ? error.status : 500;
+    Number.isInteger(candidateStatus) &&
+    candidateStatus >= 400 &&
+    candidateStatus <= 599
+      ? candidateStatus
+      : 500;
 
   if (statusCode >= 500) {
     console.error(error);

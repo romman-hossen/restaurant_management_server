@@ -1,12 +1,22 @@
-import app from "./app.js";
 import dotenv from "dotenv";
+import app from "./app.js";
+import { connectDatabase } from "./config/database.js";
+
 dotenv.config();
 
-const PORT = process.env.PORT || 3000;
+const startServer = async () => {
+  try {
+    await connectDatabase();
 
-app.get("/", (req, res) => {
-  res.status(200).json({ success: true, message: "hello world" });
-});
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+    const port = process.env.PORT || 3000;
+    app.listen(port, () => {
+      console.log(`Server running on port ${port}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server", error);
+    process.exitCode = 1;
+    return;
+  }
+};
+
+startServer();
