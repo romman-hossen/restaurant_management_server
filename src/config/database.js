@@ -8,6 +8,12 @@ export const connectDatabase = async () => {
   if (!MONGODB_URI) {
     throw new Error("MONGODB_URI is required");
   }
-
-  await mongoose.connect(MONGODB_URI);
+  try{
+    await mongoose.connect(MONGODB_URI);
+    console.log("Mongodb connected successfully!!")
+  }
+  catch(error){
+    console.log("MongoDB connection failed !!",error.message)
+    process.exit(1);
+  }
 };
