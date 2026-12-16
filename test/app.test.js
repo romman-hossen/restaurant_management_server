@@ -52,3 +52,30 @@ test("registration rejects invalid input before database access", async () => {
   assert.ok(body.errors.length > 0);
 });
 
+
+const sendJson = (path, method, body) =>
+  fetch(baseUrl + path, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+test("category creation rejects a missing name", async () => {
+  const response = await sendJson("/categories", "POST", {});
+
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).message, "Request validation failed");
+});
+
+test("category update rejects an empty body", async () => {
+  const response = await sendJson("/categories/abc", "PATCH", {});
+
+  assert.equal(response.status, 400);
+});
+
+test("category lookup rejects a malformed id", async () => {
+  const response = await fetch(`${baseUrl}/categories/not-an-id`);
+
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).message, "Invalid category id");
+});

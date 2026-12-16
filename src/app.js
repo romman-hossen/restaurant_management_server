@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import authRouter from "./routes/auth.router.js";
+import categoryRouter from "./routes/category.router.js";
 import { AppError } from "./common/index.js";
 import { errorHandler } from "./middlewares/index.js";
 
@@ -14,6 +15,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use("/categories", categoryRouter);
 
 app.use((req, res, next) => {
   return next(new AppError("Route not found", 404));

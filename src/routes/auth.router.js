@@ -1,7 +1,7 @@
 import express from "express";
-import { loginSchema, registerSchema } from "../validationSchema/auth.schema.js";
+import { loginSchema, registerSchema } from "../validationSchema/authValidation.schema.js";
 import { validate } from "../middlewares/index.js";
-import { login, register } from "../controllers/index.js";
+import { login, register } from "../controllers/auth.controller.js";
 
 const router = express.Router();
 
