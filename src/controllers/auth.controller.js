@@ -1,21 +1,34 @@
-import { loginService, registerService } from "../services/index.js";
+import { send } from "../common/send.js";
+import {
+  changePasswordService,
+  loginService,
+  logoutService,
+  registerService,
+  toPublicUser,
+  updateProfileService,
+} from "../services/index.js";
 
 export const register = async (req, res) => {
-  const result = await registerService(req.body);
-
-  res.status(201).json({
-    success: true,
-    message: "Registration successful",
-    data: result,
-  });
+  send(res, 201, "Registration successful", await registerService(req.body));
 };
 
 export const login = async (req, res) => {
-  const result = await loginService(req.body);
+  send(res, 200, "Login successful", await loginService(req.body));
+};
 
-  res.status(200).json({
-    success: true,
-    message: "Login successful",
-    data: result,
-  });
+export const logout = async (req, res) => {
+  await logoutService(req.token);
+  send(res, 200, "Logged out", null);
+};
+
+export const getProfile = async (req, res) => {
+  send(res, 200, "Profile fetched", toPublicUser(req.user));
+};
+
+export const updateProfile = async (req, res) => {
+  send(res, 200, "Profile updated", await updateProfileService(req.user, req.body));
+};
+
+export const changePassword = async (req, res) => {
+  send(res, 200, "Password changed", await changePasswordService(req.user._id, req.body));
 };
