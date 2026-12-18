@@ -6,6 +6,7 @@ import {
   getCategoryById,
   updateCategory,
 } from "../controllers/category.controller.js";
+import { requireAdmin } from "../middlewares/auth.middleware.js";
 import { validate } from "../middlewares/index.js";
 import {
   createCategorySchema,
@@ -14,10 +15,13 @@ import {
 
 const router = express.Router();
 
-router.post("/", validate(createCategorySchema), createCategory);
+// Everyone can read
 router.get("/", getAllCategories);
 router.get("/:id", getCategoryById);
-router.patch("/:id", validate(updateCategorySchema), updateCategory);
-router.delete("/:id", deleteCategory);
+
+// Only an admin can change
+router.post("/", requireAdmin, validate(createCategorySchema), createCategory);
+router.patch("/:id", requireAdmin, validate(updateCategorySchema), updateCategory);
+router.delete("/:id", requireAdmin, deleteCategory);
 
 export default router;

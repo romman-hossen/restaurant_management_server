@@ -1,3 +1,5 @@
+import { send } from "../common/send.js";
+import { parseQuery } from "../middlewares/index.js";
 import {
   createCategoryService,
   deleteCategoryService,
@@ -5,32 +7,27 @@ import {
   getCategoryByIdService,
   updateCategoryService,
 } from "../services/index.js";
+import { listCategorySchema } from "../validationSchema/categoryValidation.schema.js";
 
 // Express 5 sends errors from async functions to the error handler by itself.
-const send = (res, statusCode, message, data) =>
-  res.status(statusCode).json({ success: true, message, data });
-
 export const createCategory = async (req, res) => {
-  const category = await createCategoryService(req.body);
-  send(res, 201, "Category created", category);
+  send(res, 201, "Category created", await createCategoryService(req.body, req.user));
 };
 
 export const getAllCategories = async (req, res) => {
-  const categories = await getAllCategoriesService();
-  send(res, 200, "Categories fetched", categories);
+  const query = parseQuery(listCategorySchema, req.query);
+  send(res, 200, "Categories fetched", await getAllCategoriesService(query));
 };
 
 export const getCategoryById = async (req, res) => {
-  const category = await getCategoryByIdService(req.params.id);
-  send(res, 200, "Category fetched", category);
+  send(res, 200, "Category fetched", await getCategoryByIdService(req.params.id));
 };
 
 export const updateCategory = async (req, res) => {
-  const category = await updateCategoryService(req.params.id, req.body);
+  const category = await updateCategoryService(req.params.id, req.body, req.user);
   send(res, 200, "Category updated", category);
 };
 
 export const deleteCategory = async (req, res) => {
-  const category = await deleteCategoryService(req.params.id);
-  send(res, 200, "Category deleted", category);
+  send(res, 200, "Category deleted", await deleteCategoryService(req.params.id, req.user));
 };
