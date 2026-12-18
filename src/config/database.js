@@ -2,18 +2,24 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 dotenv.config();
 
-export const connectDatabase = async () => {
-  const MONGODB_URI= process.env.MONGO_URI;
+let pending;
 
-  if (!MONGODB_URI) {
+// Connects once and reuses the connection. On Vercel every request calls this.
+export const connectDatabase = async () => {
+  if (mongoose.connection.readyState === 1) return;
+
+  if (!process.env.MONGO_URI) {
     throw new Error("MONGO_URI is required");
   }
-  try{
-    await mongoose.connect(MONGODB_URI);
-    console.log("Mongodb connected successfully!!")
-  }
-  catch(error){
-    console.log("MongoDB connection failed !!",error.message)
-    process.exit(1);
-  }
+
+  pending ??= mongoose
+    .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 })
+    .then(() => console.log("Mongodb connected successfully!!"))
+    .catch((error) => {
+      pending = undefined; // try again on the next call
+      console.log("MongoDB connection failed !!", error.message);
+      throw error;
+    });
+
+  await pending;
 };
