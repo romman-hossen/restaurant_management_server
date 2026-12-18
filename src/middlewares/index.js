@@ -18,6 +18,16 @@ export const validate = (schema) => {
   };
 };
 
+// The same check for the part after "?" in the address
+export const parseQuery = (schema, query) => {
+  const result = schema.safeParse(query);
+  if (!result.success) {
+    const { path, message } = result.error.issues[0];
+    throw new AppError(`Invalid filter "${path.join(".")}": ${message}`, 400);
+  }
+  return result.data;
+};
+
 export const errorHandler = (error, req, res, next) => {
   if (res.headersSent) {
     return next(error);
