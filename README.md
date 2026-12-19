@@ -7,7 +7,7 @@ Client: https://github.com/romman-hossen/restaurant_management_client
 
 ```bash
 npm install
-cp .env.example .env   # then fill in MONGO_URI and JWT_SECRET
+cp .env.example .env   # then fill in MONGO_URI and BETTER_AUTH_URL
 npm run dev
 npm test
 ```
@@ -22,18 +22,26 @@ npm run make-admin -- your@email.com
 
 Log out and in again to see the dashboard.
 
-## API
+## Login
 
-Send the token from login as `Authorization: Bearer <token>`.
-It works for 7 days, until logout or until the password is changed.
+Customers log in on the website with [Better Auth](https://www.better-auth.com).
+The website then gives the browser a JWT that works for 15 minutes, and the
+browser sends it here as `Authorization: Bearer <token>`.
+
+This server checks the token with `jose-cjs`, using the public keys of the
+website (`BETTER_AUTH_URL/api/auth/jwks`). It also looks in the database if the
+login still exists, so a logout or a new password ends a token at once.
+
+Coming from the older login? Run `npm run move-logins` once. It moves the
+passwords to where Better Auth looks for them. Nobody needs a new password.
+
+## Routes
 
 **Open to everyone**
 
 | Method | Path              | Notes                                                    |
 | ------ | ----------------- | -------------------------------------------------------- |
 | GET    | `/`               |                                                          |
-| POST   | `/auth/register`  | `first_name`, `last_name`, `email`, `password`, `phone_number?` |
-| POST   | `/auth/login`     | `email`, `password`; answers `{ user, token }`           |
 | GET    | `/categories`     | filters: `search`, `status=active\|inactive`             |
 | GET    | `/categories/:id` |                                                          |
 | GET    | `/menu`           | filters: `search`, `category`, `status`, `limit`, `sort=popular`, `scope=shop` |
@@ -46,9 +54,7 @@ It works for 7 days, until logout or until the password is changed.
 
 | Method     | Path                       | Notes                                        |
 | ---------- | -------------------------- | -------------------------------------------- |
-| POST       | `/auth/logout`             |                                              |
 | GET, PATCH | `/auth/me`                 | your own profile                             |
-| POST       | `/auth/password`           | `current_password`, `new_password`           |
 | POST       | `/orders`                  | `customerName`, `phone`, `paymentMethod`, `items: [{itemId, variant?, quantity}]` |
 | GET        | `/orders/mine`             |                                              |
 | PUT        | `/menu/:id/rating`         | `stars` 1 to 5, only for food from a completed order |
@@ -86,7 +92,7 @@ and `MAIL_FROM` in `.env`, then fill in the restaurant email and switch on
 
 ## Deploy on Vercel
 
-`api/index.js` is the entry point. Add `MONGO_URI` and `JWT_SECRET` to the
+`api/index.js` is the entry point. Add `MONGO_URI` and `BETTER_AUTH_URL` to the
 Vercel project's environment variables and allow Vercel in MongoDB Atlas
 Network Access, then:
 
