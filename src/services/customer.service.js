@@ -4,7 +4,7 @@ import { roundMoney } from "../common/order-rules.js";
 import Order from "../models/order-model.js";
 import User from "../models/user-model.js";
 import { recordChange } from "./audit.service.js";
-import { createUser, setPassword, toPublicUser } from "./auth.service.js";
+import { createUser, deleteUser, endSessions, setPassword, toPublicUser } from "./auth.service.js";
 
 // Admin accounts are not customers, so nothing here can touch them.
 const CUSTOMERS = { role: { $ne: "admin" } };
@@ -59,6 +59,7 @@ export const updateCustomerService = async (id, { is_active }, user) => {
 
   const before = await User.findOneAndUpdate({ _id: id, ...CUSTOMERS }, { is_active });
   assertFound(before);
+  if (!is_active) await endSessions(id);
 
   const customer = { ...toPublicUser(before), is_active };
   if (before.is_active !== is_active) {
@@ -75,7 +76,7 @@ export const resetCustomerPasswordService = async (id, { new_password }, user) =
 
   const customer = await User.findOne({ _id: id, ...CUSTOMERS });
   assertFound(customer);
-  await setPassword(customer, new_password);
+  await setPassword(customer._id, new_password);
 
   const result = toPublicUser(customer);
   await logCustomer(user, "UPDATE", result, [
@@ -89,7 +90,7 @@ export const resetCustomerPasswordService = async (id, { new_password }, user) =
 export const deleteCustomerService = async (id, user) => {
   assertValidId(id);
 
-  const customer = await User.findOneAndDelete({ _id: id, ...CUSTOMERS });
+  const customer = await deleteUser({ _id: id, ...CUSTOMERS });
   assertFound(customer);
 
   const deleted = toPublicUser(customer);

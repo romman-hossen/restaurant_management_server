@@ -1,8 +1,13 @@
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
 import { AppError } from "../common/index.js";
-import { createToken, hashToken } from "../common/token.js";
-import RevokedToken from "../models/revoked-token-model.js";
+import Account from "../models/account-model.js";
+import Session from "../models/session-model.js";
 import User from "../models/user-model.js";
+
+// Login, sign up and logout happen on the website with Better Auth. This file
+// is for the parts of an account that the restaurant server changes.
+const CREDENTIAL = "credential"; // Better Auth's name for "email and password"
 
 export const toPublicUser = (user) => ({
   id: user._id.toString(),
@@ -17,42 +22,59 @@ export const toPublicUser = (user) => ({
   createdAt: user.createdAt,
 });
 
-const withToken = (user) => ({ user: toPublicUser(user), token: createToken(user._id) });
-
 const toEmailError = (error) =>
   error?.code === 11000
     ? new AppError("An account with this email already exists", 409)
     : error;
 
+const hashPassword = (password) => bcrypt.hash(password, 12);
+
+// Closes the login on every device
+export const endSessions = (userId, session) => Session.deleteMany({ userId }, { session });
+
+// The user and the password are saved together, or not at all
 export const createUser = async ({ password, ...data }) => {
-  const passwordHash = await bcrypt.hash(password, 12);
+  const hash = await hashPassword(password);
 
   try {
-    return await User.create({ ...data, passwordHash });
+    return await mongoose.connection.transaction(async (session) => {
+      const [user] = await User.create([data], { session });
+      const account = {
+        userId: user._id,
+        accountId: user._id.toString(),
+        providerId: CREDENTIAL,
+        password: hash,
+      };
+      await Account.create([account], { session });
+      return user;
+    });
   } catch (error) {
     throw toEmailError(error);
   }
 };
 
-export const registerService = async (data) => withToken(await createUser(data));
+export const setPassword = async (userId, password) => {
+  const hash = await hashPassword(password);
 
-export const loginService = async ({ email, password }) => {
-  const user = await User.findOne({ email }).select("+passwordHash");
-
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    throw new AppError("Invalid email or password", 401);
-  }
-  if (!user.is_active) {
-    throw new AppError("This account is turned off. Please contact the restaurant.", 403);
-  }
-
-  return withToken(user);
+  await mongoose.connection.transaction(async (session) => {
+    await Account.updateOne(
+      { userId, providerId: CREDENTIAL },
+      { password: hash, $setOnInsert: { accountId: String(userId) } },
+      { upsert: true, session },
+    );
+    await endSessions(userId, session);
+  });
 };
 
-export const logoutService = async ({ value, expiresAt }) => {
-  const tokenHash = hashToken(value);
-  await RevokedToken.updateOne({ tokenHash }, { tokenHash, expiresAt }, { upsert: true });
-};
+// Deletes the password and the logins too
+export const deleteUser = (filter) =>
+  mongoose.connection.transaction(async (session) => {
+    const user = await User.findOneAndDelete(filter, { session });
+    if (!user) return null;
+    await Account.deleteMany({ userId: user._id }, { session });
+    await endSessions(user._id, session);
+    return user;
+  });
 
 export const updateProfileService = async (user, data) => {
   try {
@@ -61,23 +83,4 @@ export const updateProfileService = async (user, data) => {
   } catch (error) {
     throw toEmailError(error);
   }
-};
-
-export const setPassword = async (user, password) => {
-  user.passwordHash = await bcrypt.hash(password, 12);
-  user.passwordChangedAt = new Date(); // ends every older login
-  await user.save();
-};
-
-export const changePasswordService = async (userId, { current_password, new_password }) => {
-  const user = await User.findById(userId).select("+passwordHash");
-
-  // 400, not 401: the login itself is fine
-  if (!(await bcrypt.compare(current_password, user.passwordHash))) {
-    throw new AppError("The current password is wrong", 400);
-  }
-
-  await setPassword(user, new_password);
-
-  return withToken(user);
 };
