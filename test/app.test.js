@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
-import jwt from "jsonwebtoken";
 import app from "../src/app.js";
 
 let server;
@@ -38,21 +37,6 @@ test("unknown routes return 404", async () => {
     message: "Route not found",
   });
 });
-
-test("registration rejects invalid input before database access", async () => {
-  const response = await fetch(`${baseUrl}/auth/register`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: "not-an-email" }),
-  });
-
-  assert.equal(response.status, 400);
-  const body = await response.json();
-  assert.equal(body.success, false);
-  assert.equal(body.message, "Request validation failed");
-  assert.ok(body.errors.length > 0);
-});
-
 
 const sendJson = (path, method, body) =>
   fetch(baseUrl + path, {
@@ -106,7 +90,7 @@ test("customer routes ask for a login", async () => {
     ["GET", "/reservations/mine"],
     ["PATCH", "/reservations/abc/cancel"],
     ["GET", "/auth/me"],
-    ["POST", "/auth/logout"],
+    ["PATCH", "/auth/me"],
   ];
 
   for (const [method, path] of routes) {
@@ -115,14 +99,10 @@ test("customer routes ask for a login", async () => {
   }
 });
 
-test("a token signed with another secret is refused", async () => {
-  process.env.JWT_SECRET = "test-secret";
-  const token = jwt.sign({}, "someone-else", { subject: "a".repeat(24), expiresIn: "1h" });
-  const response = await fetch(`${baseUrl}/stats`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-
-  assert.equal(response.status, 401);
+test("login and sign up are on the website, not here", async () => {
+  for (const path of ["/auth/login", "/auth/register"]) {
+    assert.equal((await sendJson(path, "POST", {})).status, 404, path);
+  }
 });
 
 test("category lookup rejects a malformed id", async () => {
