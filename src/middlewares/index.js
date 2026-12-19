@@ -47,7 +47,9 @@ export const errorHandler = (error, req, res, next) => {
 
   return res.status(statusCode).json({
     success: false,
-    message: statusCode >= 500 ? "Internal server error" : error.message,
+    // Our own messages are safe to show. Others could tell too much.
+    message:
+      statusCode >= 500 && !(error instanceof AppError) ? "Internal server error" : error.message,
     ...(error.details ? { errors: error.details } : {}),
   });
 };
