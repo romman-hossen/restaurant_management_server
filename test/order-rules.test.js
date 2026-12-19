@@ -48,3 +48,10 @@ test("today starts at midnight in Bangladesh", () => {
 
   assert.equal(startOfToday(lateEvening).toISOString(), "2026-12-17T18:00:00.000Z");
 });
+
+test("half a paisa is rounded up", () => {
+  const { tax, total } = totalOrder([{ unitPrice: 14.5, taxRate: 15, quantity: 1 }]);
+
+  assert.equal(tax, 2.18); // exactly 2.175
+  assert.equal(total, 16.68);
+});

@@ -26,7 +26,8 @@ export const nextPayments = (paymentStatus, orderStatus) =>
     (next) => next === "refunded" || orderStatus !== "cancelled",
   );
 
-export const roundMoney = (amount) => Math.round((amount + Number.EPSILON) * 100) / 100;
+// toFixed first: 2.175 is kept as 2.17499999..., which would round down
+export const roundMoney = (amount) => Math.round(Number((amount * 100).toFixed(6))) / 100;
 
 export const totalOrder = (lines) => {
   let subtotal = 0;
