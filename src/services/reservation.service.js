@@ -21,9 +21,16 @@ const assertFound = (reservation) => {
   if (!reservation) throw new AppError("Reservation not found", 404);
 };
 
-const assertNotPast = ({ date, time }) => {
-  if (`${date}T${time}` <= localNow()) {
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+
+const assertGoodTime = ({ date, time }) => {
+  const wanted = `${date}T${time}`;
+  if (wanted <= localNow()) {
     throw new AppError("Please pick a time in the future", 400);
+  }
+  // Mostly a typing mistake in the year
+  if (wanted > localNow(Date.now() + YEAR)) {
+    throw new AppError("Please pick a date within one year", 400);
   }
 };
 
@@ -37,7 +44,7 @@ const logReservation = (user, action, reservation, changes) =>
   });
 
 export const createReservationService = async (data, user) => {
-  assertNotPast(data);
+  assertGoodTime(data);
   const result = toReservation(await Reservation.create({ ...data, user: user._id }));
 
   await emailRestaurant("notifyReservations", `New reservation, ${result.date} ${result.time}`, [
@@ -62,12 +69,16 @@ export const updateReservationService = async (id, data, user) => {
 
   const reservation = await Reservation.findById(id);
   assertFound(reservation);
+  // The customer may have cancelled while an admin had an older list open
+  if (reservation.status === "cancelled" && data.status && data.status !== "cancelled") {
+    throw new AppError("This reservation was cancelled. Please make a new one.", 409);
+  }
   const before = toReservation(reservation);
 
   reservation.set(data);
   // An old booking may still be cancelled, but not moved into the past
   if (reservation.isModified("date") || reservation.isModified("time")) {
-    assertNotPast(reservation);
+    assertGoodTime(reservation);
   }
   const after = toReservation(await reservation.save());
 
