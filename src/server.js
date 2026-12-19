@@ -15,7 +15,8 @@ const startServer = async () => {
     await connectDatabase();
 
     const port = process.env.PORT || 5000;
-    app.listen(port, () => {
+    app.listen(port, (error) => {
+      if (error) throw error; // for example: the port is already used
       console.log(`Server running on port ${port}`);
     });
   } catch (error) {
